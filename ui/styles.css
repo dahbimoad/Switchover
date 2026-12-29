@@ -56,9 +56,13 @@ button:disabled { opacity: .45; cursor: default; }
 .loading .meter progress { animation: wait 1.2s ease-in-out infinite alternate; }
 @keyframes wait { to { opacity: .4; } }
 
-#signin { background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 16px 20px; margin-bottom: 16px; display: flex; align-items: center; gap: 16px; }
-#signin p { color: var(--soft); max-width: 58ch; }
-#signin div:last-child { margin-left: auto; display: flex; gap: 6px; }
+#signin ,
+
+#desktop { background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 16px 20px; margin-bottom: 16px; display: flex; align-items: center; gap: 16px; }
+#signin p ,
+#desktop p { color: var(--soft); max-width: 58ch; }
+#signin div:last-child ,
+#desktop div:last-child { margin-left: auto; display: flex; gap: 6px; }
 #error { background: var(--bad-bg); color: var(--bad); border-radius: 12px; padding: 10px 16px; margin-bottom: 16px; }
 
 .setting { display: flex; align-items: center; justify-content: space-between; gap: 24px; padding: 16px 20px; margin-top: 28px; cursor: pointer; }
@@ -77,8 +81,10 @@ button:disabled { opacity: .45; cursor: default; }
   main { padding: 24px 16px; }
   .who { flex-wrap: wrap; }
   .meters { grid-template-columns: 1fr; gap: 12px; }
-  #signin { flex-direction: column; align-items: flex-start; }
-  #signin div:last-child { margin-left: 0; }
+  #signin ,
+  #desktop { flex-direction: column; align-items: flex-start; }
+  #signin div:last-child ,
+  #desktop div:last-child { margin-left: 0; }
 }
 @media (prefers-reduced-motion: reduce) { *, *::before { animation: none !important; transition: none !important; } }
 
@@ -95,8 +101,10 @@ button:disabled { opacity: .45; cursor: default; }
 #switching:disabled,.setting:has(#switching:disabled) { cursor:default; }
 dialog .backup { margin-top:8px; white-space:normal; overflow-wrap:anywhere; }
 dialog p { overflow-wrap:anywhere; }
-#signin { overflow-wrap:anywhere; }
-#signin div:last-child { flex-wrap:wrap; }
+#signin ,
+#desktop { overflow-wrap:anywhere; }
+#signin div:last-child ,
+#desktop div:last-child { flex-wrap:wrap; }
 #notice:not(:empty) { position:fixed; bottom:16px; left:50%; transform:translateX(-50%); background:var(--ink); color:var(--page); border-radius:12px; padding:12px 18px; width:max-content; max-width:90vw; pointer-events:none; }
 dialog { padding:18px; background:var(--surface); color:var(--ink); border:1px solid var(--line); border-radius:16px; width:min(360px,95vw); margin:auto; }
 dialog::backdrop { background:#0004; }
