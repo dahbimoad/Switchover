@@ -105,6 +105,8 @@ dialog h2 { margin:0; font-size:18px; }
 dialog .themes { display:flex; justify-content:space-between; margin:12px 0; }
 dialog>button { width:100%; text-align:left; }
 dialog p { margin:8px 0; }
+#update { display:flex; justify-content:space-between; align-items:center; gap:12px; margin-top:12px; padding-top:12px; border-top:1px solid var(--line); }
+#update p { margin:0; }
 .tray .caption { padding:16px 18px 0; }
 .tray .caption button { display:none; }
 .tray main { padding:16px; }

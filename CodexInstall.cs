@@ -41,9 +41,15 @@ internal sealed record Preferences
 
 internal static class CodexInstall
 {
+    // Installer tests compile a separate identity so they cannot reach the real app or its data.
+#if SWITCHOVER_TEST
+    internal const string Identity = "SetupKitTest.SwitchoverUpdate";
+#else
+    internal const string Identity = "Switchover.Live";
+#endif
     // The desktop and console apps share this path across versioned installation folders.
     public static readonly string Root = Path.Combine(
-        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Switchover.Live");
+        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), Identity);
     private static readonly bool Arm = RuntimeInformation.OSArchitecture == Architecture.Arm64;
     private static readonly string Machine = Arm ? "arm64" : "x64";
     private static readonly string Target = (Arm ? "aarch64" : "x86_64") + "-pc-windows-msvc";

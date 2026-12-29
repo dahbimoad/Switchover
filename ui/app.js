@@ -136,7 +136,33 @@ function render() {
   $('history').replaceChildren(...(s.history.length ? s.history.map(h=>el('li',{},
     el('span',{textContent:(h.automatic ? 'After sign-out, Switchover selected ' : 'You switched to ')+(s.accounts.find(a=>a.id===h.to)?.name || 'a disconnected account')+'.'}),
     el('time',{textContent:when(h.at)}))) : [el('li',{className:'empty',textContent:'No switches yet.'})]));
+  renderUpdate();
   if (focus) document.querySelector('[data-focus="'+CSS.escape(focus)+'"]')?.focus({preventScroll:true});
+}
+function renderUpdate() {
+  const panel=$('update');
+  $('settings').textContent=['available','ready'].includes(s.update.step) ? 'Update available' : 'Settings';
+  $('settings').setAttribute('aria-label',$('settings').textContent==='Settings' ? 'Settings' : 'Settings, update available');
+  if (!panel) return;
+  const check=['Check for updates','updateCheck'];
+  const views={
+    idle:['',...check],
+    checking:['Checking for updates…'],
+    current:['You have the latest version.',...check],
+    available:['Version '+s.update.next+' is available.','Update','updateInstall'],
+    downloading:['Downloading version '+s.update.next+'… This can take a few minutes.'],
+    ready:['Version '+s.update.next+' is ready. Switchover will close and reopen.','Restart to update','updateInstall'],
+    offline:['Couldn’t reach GitHub. Check your connection.',...check],
+    limited:['GitHub is limiting requests. Try again in an hour.',...check],
+    space:['Free up some disk space, then check again.',...check],
+    failed:['The update didn’t work. Your current version is unchanged.',...check],
+    standalone:['Updates need the installed app.'],
+  };
+  const [text,label,command]=views[s.update.step];
+  const control=label && button(label,'quiet',()=>send(command),'update');
+  if (control) control.disabled=command==='updateInstall' && s.busy;
+  panel.replaceChildren(el('div',{},el('strong',{textContent:'Version '+s.update.version}),
+    el('p',{className:'problem',textContent:text})),...(control ? [control] : []));
 }
 function chooseBackup() {
   const active=s.accounts[0];
@@ -165,11 +191,13 @@ function settings() {
   dialog.replaceChildren(el('div',{className:'heading'},el('h2',{id:'title',textContent:'Settings'}),
     button('Close','text',()=>dialog.close(),'close')),
     el('div',{className:'themes'},...themes),
-    el('p',{className:'problem',textContent:'New switch-codex sessions use your selected account. Paste the command in PowerShell in your project folder. Keep Switchover running for sign-out checks. Running sessions and other apps stay unchanged.'}),
+    el('p',{className:'problem',textContent:'New switch-codex sessions use your selected account. Paste the command in PowerShell in your project folder. Keep Switchover running for sign-out checks. Running sessions and other apps stay unchanged. Copy the command again after an update.'}),
     action('Copy PowerShell command','copyCommand'),
     action('Copy executable path','copyPath','text'),
     action('Open tray menu  ·  Ctrl+T','tray','text'),
-    action('Quit Switchover','quit','text'));
+    action('Quit Switchover','quit','text'),
+    el('div',{id:'update',role:'status'}));
+  renderUpdate();
   dialog.showModal();
 }
 $('settings').onclick=settings;

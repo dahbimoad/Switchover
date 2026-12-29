@@ -29,8 +29,9 @@ internal sealed class AccountManager(Action refresh, Action show, Action<string>
         refresh();
     }
 
-    public object State() => new
+    public object State(object update) => new
     {
+        update,
         step, target, message, theme = prefs.Theme, finished = prefs.Finished, checkedAt,
         history = prefs.History.Select(h => new { at = h.At, to = accounts.FindIndex(a=>a.Id == h.Profile), automatic = h.Automatic }),
         revision, automatic = prefs.Backup != null, paused = prefs.Backup?.Paused == true,

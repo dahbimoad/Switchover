@@ -5,6 +5,7 @@ internal sealed class MainWindow : BrowserWindow
     private readonly BrowserWindow tray = new(true);
     private readonly NotifyIcon icon;
     private readonly AccountManager live;
+    private readonly AppUpdate update;
     private readonly System.Windows.Forms.Timer monitor = new() { Interval = 120_000 };
     private bool quitting, started;
 
@@ -18,7 +19,13 @@ internal sealed class MainWindow : BrowserWindow
     public MainWindow() : base(false)
     {
         live = new(RefreshViews, Open, NotifySwitch);
-        monitor.Tick += async (_,_) => { if (!quitting) await live.Poll(); };
+        update = new(RefreshViews, () => live.Busy, () => Run("quit"));
+        monitor.Tick += async (_,_) =>
+        {
+            if (quitting) return;
+            await live.Poll();
+            await update.CheckWhenDue();
+        };
         monitor.Start();
         Command += Run;
         tray.Command += Run;
@@ -76,7 +83,8 @@ internal sealed class MainWindow : BrowserWindow
 
     private void RefreshViews()
     {
-        var state = live.State();
+        if (quitting) return;
+        var state = live.State(update.State());
         Publish(state);
         tray.Publish(state);
     }
@@ -93,8 +101,15 @@ internal sealed class MainWindow : BrowserWindow
                 return;
             case "ready":
                 RefreshViews();
-                if (!started) { started = true; await live.Run("detect"); }
+                if (!started)
+                {
+                    started = true;
+                    await live.Run("detect");
+                    await update.CheckWhenDue();
+                }
                 return;
+            case "updateCheck": await update.Check(); return;
+            case "updateInstall": await update.Install(); return;
             case "hide": Hide(); return;
             case "minimize": WindowState = FormWindowState.Minimized; return;
             case "tray": ShowTray(new Point(Right, Bottom)); return;

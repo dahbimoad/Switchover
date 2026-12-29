@@ -7,8 +7,8 @@ internal static class Program
     {
         ApplicationConfiguration.Initialize();
         BrowserWindow.WebData = CodexInstall.Root;
-        using var reopen = new EventWaitHandle(false, EventResetMode.AutoReset, $@"Local\Switchover.Live.Installed.Open", out bool first);
-        using var menu = new EventWaitHandle(false, EventResetMode.AutoReset, $@"Local\Switchover.Live.Installed.Tray");
+        using var reopen = new EventWaitHandle(false, EventResetMode.AutoReset, $@"Local\{CodexInstall.Identity}.Installed.Open", out bool first);
+        using var menu = new EventWaitHandle(false, EventResetMode.AutoReset, $@"Local\{CodexInstall.Identity}.Installed.Tray");
         bool openTray = args.Contains("--tray-menu");
         if (!first)
         {
