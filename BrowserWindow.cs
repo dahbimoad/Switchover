@@ -57,6 +57,7 @@ internal class BrowserWindow : Form
         string uri = Origin + "index.html" + (tray ? "?tray" : "");
         var env = await CoreWebView2Environment.CreateAsync(null, Path.Combine(WebData, "WebView"));
         if (IsDisposed) return;
+        _ = view.Handle; // A window that starts hidden has not created it yet.
         await view.EnsureCoreWebView2Async(env);
         if (IsDisposed) return;
         var core = view.CoreWebView2;
