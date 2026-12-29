@@ -17,7 +17,7 @@ internal static class Program
         }
         try
         {
-            using var app = new MainWindow();
+            using var app = new MainWindow(args.Contains("--background"));
             _ = app.Handle;
             var trayRegistration = ThreadPool.RegisterWaitForSingleObject(menu, (_, _) =>
             {

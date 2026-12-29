@@ -7,18 +7,23 @@ internal sealed class MainWindow : BrowserWindow
     private readonly AccountManager live;
     private readonly AppUpdate update;
     private readonly System.Windows.Forms.Timer monitor = new() { Interval = 120_000 };
-    private bool quitting, started;
+    private readonly System.Windows.Forms.Timer watch = new() { Interval = 3000 };
+    private readonly DesktopApp desktop = new();
+    private readonly GuardService guard;
+    private bool quitting, started, viewsStarted, background;
 
     private void NotifySwitch(string text)
     {
         tray.Hide();
-        if (Visible && WindowState != FormWindowState.Minimized) live.NotifyVisible(text);
-        else icon.ShowBalloonTip(3500, "Switchover", text, ToolTipIcon.Info);
+        icon.ShowBalloonTip(3500, "Switchover", text, ToolTipIcon.Info);
     }
 
-    public MainWindow() : base(false)
+    /// <param name="background">Start in the tray, without showing the window.</param>
+    public MainWindow(bool background) : base(false)
     {
-        live = new(RefreshViews, Open, NotifySwitch);
+        this.background = background;
+        guard = new(desktop);
+        live = new(RefreshViews, Open, NotifySwitch, desktop);
         update = new(RefreshViews, () => live.Busy, () => Run("quit"));
         monitor.Tick += async (_,_) =>
         {
@@ -27,6 +32,9 @@ internal sealed class MainWindow : BrowserWindow
             await update.CheckWhenDue();
         };
         monitor.Start();
+        watch.Tick += (_,_) => { if (started && !quitting) live.Watch(); };
+        watch.Start();
+        guard.Start();
         Command += Run;
         tray.Command += Run;
         tray.Deactivate += (_, _) => tray.Hide();
@@ -46,18 +54,35 @@ internal sealed class MainWindow : BrowserWindow
             quitting = true;
             live.Stop();
             monitor.Dispose();
+            watch.Dispose();
             icon.Dispose();
             tray.Dispose();
         };
-        Shown += async (_, _) =>
+        Shown += (_, _) => StartViews();
+    }
+
+    private async void StartViews()
+    {
+        if (viewsStarted) return;
+        viewsStarted = true;
+        try
         {
-            try
-            {
-                await InitializeView();
-                if (!quitting) await tray.InitializeView();
-            }
-            catch (Exception) when (!quitting) { Run("viewError"); }
-        };
+            await InitializeView();
+            if (!quitting) await tray.InitializeView();
+        }
+        catch (Exception) when (!quitting) { Run("viewError"); }
+    }
+
+    // The message loop shows its main window once. A background start skips that first time.
+    protected override void SetVisibleCore(bool value)
+    {
+        if (background && value)
+        {
+            background = false;
+            BeginInvoke(StartViews);
+            value = false;
+        }
+        base.SetVisibleCore(value);
     }
 
     public void OpenMenu()
@@ -84,7 +109,14 @@ internal sealed class MainWindow : BrowserWindow
     private void RefreshViews()
     {
         if (quitting) return;
-        var state = live.State(update.State());
+        object state;
+        try { state = live.State(update.State()); }
+        // Another Codex is replacing one of the files. The watch timer publishes within seconds.
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException or System.Text.Json.JsonException)
+        {
+            live.Republish();
+            return;
+        }
         Publish(state);
         tray.Publish(state);
     }
@@ -117,6 +149,8 @@ internal sealed class MainWindow : BrowserWindow
             case "open": tray.Hide(); Open(); return;
             case "quit":
                 quitting = true;
+                // If the guard just closed the ChatGPT app, let it reopen first.
+                await Task.WhenAny(guard.Stop(), Task.Delay(TimeSpan.FromSeconds(30)));
                 if (live.Busy)
                 {
                     live.Stop();
