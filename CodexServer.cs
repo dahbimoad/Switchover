@@ -12,14 +12,10 @@ internal sealed class CodexServer : IAsyncDisposable
     private string? login;
     private JsonElement? completion;
 
-    public CodexServer(string path, Guid profile)
+    public CodexServer(string home)
     {
-        var info = CodexInstall.StartInfo(path, profile);
-        info.WorkingDirectory = CodexInstall.Home(profile);
-        info.ArgumentList.Add("app-server");
-        info.ArgumentList.Add("--stdio");
-        info.ArgumentList.Add("--forced-login-method");
-        info.ArgumentList.Add("chatgpt");
+        var info = CodexInstall.IsolatedStart(home);
+        foreach (var argument in new[] { "app-server", "--stdio", "--forced-login-method", "chatgpt" }) info.ArgumentList.Add(argument);
         info.CreateNoWindow = true;
         info.RedirectStandardInput = info.RedirectStandardOutput = info.RedirectStandardError = true;
         info.StandardInputEncoding = new UTF8Encoding(false);
@@ -28,16 +24,13 @@ internal sealed class CodexServer : IAsyncDisposable
         process.BeginErrorReadLine(); // Never log raw protocol or diagnostic data.
     }
 
-    public async Task Initialize(Guid profile, CancellationToken ct)
+    public async Task Initialize(CancellationToken ct)
     {
-        var result = await Request("initialize", new
+        await Request("initialize", new
         {
-            clientInfo = new { name = "switchover", title = "Switchover", version = "1.0.3" },
+            clientInfo = new { name = "switchover", title = "Switchover", version = "1.1.0" },
             capabilities = new { experimentalApi = false }
         }, ct);
-        var actual = result.GetProperty("codexHome").GetString();
-        if (!string.Equals(actual, CodexInstall.Home(profile), StringComparison.OrdinalIgnoreCase))
-            throw new IOException();
         await Send(new { method = "initialized" }, ct);
     }
 
