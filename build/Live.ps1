@@ -31,8 +31,9 @@ $env:TEMP = $env:TMP = (New-Item -ItemType Directory "$work\temp").FullName
 $src = (New-Item -ItemType Directory "$work\src").FullName
 New-Item -ItemType Directory "$src\Terminal","$src\ui" | Out-Null
 foreach ($file in 'Switchover.csproj','Switchover.ico','Program.cs','BrowserWindow.cs','MainWindow.cs',
-    'AccountManager.cs','AppUpdate.cs','Connections.cs','CodexInstall.cs','CodexServer.cs','Terminal\switch-codex.csproj',
-    'Terminal\Program.cs','ui\app.js','ui\index.html','ui\live.js','ui\styles.css') {
+    'AccountManager.cs','AppUpdate.cs','CodexInstall.cs','CodexServer.cs','DesktopApp.cs','DesktopGuard.cs','GuardService.cs',
+    'LimitWatcher.cs','Preferences.cs','SessionLog.cs','Switching.cs','Vault.cs','Terminal\switch-codex.csproj',
+    'Terminal\CodexArgs.cs','Terminal\ExecRun.cs','Terminal\Program.cs','Terminal\Supervisor.cs','Terminal\TerminalState.cs','ui\app.js','ui\index.html','ui\live.js','ui\styles.css') {
     Copy-Item -LiteralPath "$project\$file" -Destination "$src\$file"
 }
 # Build a clean copy of the pinned kit. The app runs its own update checks
@@ -70,7 +71,7 @@ function Publish-App([string] $version, [string] $app) {
     foreach ($name in 'LICENSE','NOTICE') {
         Copy-Item "$env:NUGET_PACKAGES\microsoft.web.webview2\1.0.4402.50\$name.txt" "$app\WebView2-$name.txt"
     }
-    foreach ($required in 'Switchover.exe','switch-codex.exe','switch-codex.dll','switch-codex.deps.json',
+    foreach ($required in 'Switchover.exe','bin\codex.exe','switch-codex.exe','switch-codex.dll','switch-codex.deps.json',
         'System.Private.CoreLib.dll','hostfxr.dll','WebView2Loader.dll','ui\index.html','ui\app.js','ui\live.js','ui\styles.css') {
         if (!(Test-Path -LiteralPath "$app\$required" -PathType Leaf)) { throw "Missing $required" }
     }
@@ -100,18 +101,21 @@ function New-Settings([string] $version, [string] $app, [string] $feedLocation) 
         rollout=100
         # The first version with working updates. Keep it fixed so later versions stay optional.
         minimumVersion='1.0.4'
-        notes='Manage your connected accounts for new Codex sessions.'
+        notes='Codex moves to your next account when one hits its limit.'
         language='en'
         accent='#1D7A46'
         icon='./Switchover.ico'
+        # The codex command on PATH, and the tray icon that also watches the ChatGPT app.
+        pathEntries=@(@{folder='bin'; first=$true})
+        startupArguments=@('--background')
         dataFolders=@("%LOCALAPPDATA%\$id")
         setup=@{options=@(
             @{id='startMenu'; on=$true; show=$true}
             @{id='desktop'; on=$false; show=$true}
-            @{id='startWithWindows'; on=$false; show=$false}
+            @{id='startWithWindows'; on=$true; show=$true}
             @{id='openAfter'; on=$true; show=$true}
         )}
-        texts=@{en=@{tagline='Manage accounts for new Codex sessions.'}}
+        texts=@{en=@{tagline='Codex moves to your next account when one hits its limit.'}}
         codeSigning=$false
     } | ConvertTo-Json -Depth 6 | Set-Content -LiteralPath $settings -Encoding utf8
     return $settings
