@@ -7,7 +7,7 @@
     <DefineConstants Condition="'$(SwitchoverTest)' == 'true'">$(DefineConstants);SWITCHOVER_TEST</DefineConstants>
     <ImplicitUsings>enable</ImplicitUsings>
     <ApplicationHighDpiMode>PerMonitorV2</ApplicationHighDpiMode>
-    <Version>1.0.5</Version>
+    <Version>1.1.1</Version>
     <ApplicationIcon>Switchover.ico</ApplicationIcon>
     <RestorePackagesPath>$(MSBuildProjectDirectory)\artifacts\packages</RestorePackagesPath>
   </PropertyGroup>
