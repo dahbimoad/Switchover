@@ -18,13 +18,18 @@
     <Content Include="ui\**" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
   <Target Name="CopyTerminal" AfterTargets="Build">
+    <PropertyGroup>
+      <CodexCommand>Terminal\bin\$(Configuration)\net10.0-windows\$(RuntimeIdentifier)\bin\codex.exe</CodexCommand>
+    </PropertyGroup>
     <ItemGroup>
       <TerminalFiles Include="Terminal\bin\$(Configuration)\net10.0-windows\$(RuntimeIdentifier)\switch-codex.*" />
     </ItemGroup>
     <Copy SourceFiles="@(TerminalFiles)" DestinationFolder="$(OutDir)" SkipUnchangedFiles="true" />
+    <Copy SourceFiles="$(CodexCommand)" DestinationFolder="$(OutDir)bin" SkipUnchangedFiles="true" />
   </Target>
   <Target Name="PublishTerminal" AfterTargets="Publish">
     <Copy SourceFiles="@(TerminalFiles)" DestinationFolder="$(PublishDir)" SkipUnchangedFiles="true" />
+    <Copy SourceFiles="$(CodexCommand)" DestinationFolder="$(PublishDir)bin" SkipUnchangedFiles="true" />
   </Target>
   <Target Name="SkipUnusedWebViewWpfBridge" BeforeTargets="ResolveAssemblyReferences">
     <ItemGroup>
