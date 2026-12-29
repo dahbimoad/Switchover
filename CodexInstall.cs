@@ -3,41 +3,8 @@ using System.Formats.Tar;
 using System.IO.Compression;
 using System.Runtime.InteropServices;
 using System.Security.Cryptography;
-using System.Text.Json;
 
 namespace Switchover;
-
-internal sealed record SwitchEntry(Guid Profile, long At, bool Automatic = false);
-internal sealed record BackupRule(Guid Source, Guid Destination, string SourceTag, string DestinationTag, bool Paused = false);
-
-internal sealed record Preferences
-{
-    public List<SwitchEntry> History { get; init; } = [];
-    public List<Guid> Profiles { get; init; } = [];
-    public bool Finished { get; init; }
-    public string Theme { get; init; } = "system";
-    public BackupRule? Backup { get; init; }
-
-    private static string FileName => Path.Combine(CodexInstall.Root, "preferences.json");
-
-    public static Preferences Read()
-    {
-        if (!File.Exists(FileName)) return new();
-        var result = JsonSerializer.Deserialize<Preferences>(File.ReadAllText(FileName));
-        if (result?.Profiles is null || result.History == null || result.Profiles.Contains(Guid.Empty)
-            || result.Profiles.Distinct().Count() != result.Profiles.Count
-            || result.Theme is not ("dark" or "light" or "system"))
-            throw new InvalidDataException();
-        return result;
-    }
-
-    public void Save()
-    {
-        Directory.CreateDirectory(CodexInstall.Root);
-        File.WriteAllText(FileName + ".tmp", JsonSerializer.Serialize(this));
-        File.Move(FileName + ".tmp", FileName, true);
-    }
-}
 
 internal static class CodexInstall
 {
@@ -56,7 +23,6 @@ internal static class CodexInstall
     internal const string Version = "0.180.0";
     private static readonly string Tools = Path.Combine(Root, "Tools", Version);
     private static string Native(string package) => Path.Combine(package, "vendor", Target, "bin", "codex.exe");
-    public static string Home(Guid id) => Path.Combine(Root, "Profiles", id.ToString("N"));
 
     // Pinned digests from https://github.com/openai/codex/releases/tag/rust-v0.180.0
     private static bool Verified(string path)
@@ -73,34 +39,43 @@ internal static class CodexInstall
         catch (Exception e) when (e is IOException or UnauthorizedAccessException) { return false; }
     }
 
-    public static string? Locate() => Locate(out _);
-
-    public static string? Locate(out bool otherBuild)
+    /// <summary>
+    /// The Codex program itself, not npm's wrapper: its process id is what Codex writes in its log.
+    /// The user's own installation wins over the private copy.
+    /// </summary>
+    public static string? Locate()
     {
-        IEnumerable<string> Candidates()
-        {
-            yield return Native(Path.Combine(Tools,"package"));
-            string npm = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "npm", "node_modules", "@openai");
-            yield return Native(Path.Combine(npm, "codex", "node_modules", "@openai", "codex-win32-" + Machine));
-            yield return Native(Path.Combine(npm, "codex-win32-" + Machine));
-            yield return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), ".local", "bin", "codex.exe");
-            string programs = Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles);
-            foreach (var folder in (Environment.GetEnvironmentVariable("PATH") ?? "").Split(';'))
+        var folders = (Environment.GetEnvironmentVariable("PATH") ?? "")
+            .Split(';', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+            .Select(folder => folder.Trim('"')).Where(Path.IsPathFullyQualified).ToList();
+        folders.Add(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "npm"));
+        var npm = folders.Select(folder => Path.Combine(folder, "node_modules", "@openai"))
+            .SelectMany(scope => new[]
             {
-                // Restrict PATH discovery to installed OpenAI desktop package resources.
-                if (folder.StartsWith(Path.Combine(programs,"WindowsApps","OpenAI.Codex_"), StringComparison.OrdinalIgnoreCase)
-                    && !folder.Contains("..") && folder.EndsWith(@"\app\resources", StringComparison.OrdinalIgnoreCase))
-                    yield return Path.Combine(folder, "codex.exe");
-            }
-        }
-        otherBuild = false;
-        foreach (var path in Candidates().Distinct(StringComparer.OrdinalIgnoreCase))
-        {
-            if (!File.Exists(path)) continue;
-            if (Verified(path)) return path;
-            otherBuild = true;
-        }
-        return null;
+                Native(Path.Combine(scope, "codex", "node_modules", "@openai", "codex-win32-" + Machine)),
+                Native(Path.Combine(scope, "codex-win32-" + Machine)),
+                Native(Path.Combine(scope, "codex"))
+            });
+        var direct = folders.Where(folder => !IsSwitchoverCommand(folder)).Select(folder => Path.Combine(folder, "codex.exe"))
+            .Append(Path.Combine(Vault.UserHome, ".local", "bin", "codex.exe"));
+        return npm.Concat(direct).Append(Native(Path.Combine(Tools, "package"))).FirstOrDefault(File.Exists);
+    }
+
+    // Our own codex command is on PATH too. Starting it from itself would never end.
+    private static bool IsSwitchoverCommand(string folder) =>
+        folder.StartsWith(AppContext.BaseDirectory, StringComparison.OrdinalIgnoreCase)
+        || Path.GetDirectoryName(folder.TrimEnd('\\')) is { } parent && File.Exists(Path.Combine(parent, "setupkit.json"));
+
+    private static string Required() => Locate() ?? throw new IOException("Codex is not installed. Open Switchover to install it.");
+
+    /// <summary>Codex exactly as the user would start it, with their own environment.</summary>
+    public static ProcessStartInfo UserStart(IEnumerable<string> arguments)
+    {
+        var path = Required();
+        var info = new ProcessStartInfo(path, arguments) { UseShellExecute = false };
+        // This is how npm's wrapper tells Codex which updater to use.
+        if (path.Contains(@"\node_modules\", StringComparison.OrdinalIgnoreCase)) info.Environment["CODEX_MANAGED_BY_NPM"] = "1";
+        return info;
     }
 
     public static async Task<string> Download(CancellationToken cancel)
@@ -142,22 +117,18 @@ internal static class CodexInstall
         }
     }
 
-    public static ProcessStartInfo StartInfo(string path, Guid id)
+    /// <summary>Codex for a usage check or sign-in, bound to one login folder.</summary>
+    public static ProcessStartInfo IsolatedStart(string home)
     {
-        var info = new ProcessStartInfo(path) { UseShellExecute = false };
+        var info = new ProcessStartInfo(Required()) { UseShellExecute = false, WorkingDirectory = home };
         foreach (var key in info.Environment.Keys.ToArray())
             if (key.StartsWith("CODEX_", StringComparison.OrdinalIgnoreCase)
                 || key.StartsWith("OPENAI_", StringComparison.OrdinalIgnoreCase)
                 || key.StartsWith("CHATGPT_", StringComparison.OrdinalIgnoreCase))
                 info.Environment.Remove(key);
-        string home = Home(id);
-        Directory.CreateDirectory(home);
-        for (var folder = new DirectoryInfo(home); folder != null; folder = folder.Parent)
-            if ((folder.Attributes & FileAttributes.ReparsePoint) != 0)
-                throw new IOException("Redirected profile path.");
         info.Environment["CODEX_HOME"] = home;
         info.ArgumentList.Add("-c");
-        info.ArgumentList.Add("cli_auth_credentials_store=\"keyring\"");
+        info.ArgumentList.Add("cli_auth_credentials_store=\"file\"");
         return info;
     }
 }
