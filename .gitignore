@@ -1,0 +1,33 @@
+# Local project instructions and private context
+/.context/
+/.claude/
+/.codex/
+/.agents/
+/AGENTS.md
+/CLAUDE.md
+/.vs/
+/.idea/
+*.user
+*.suo
+
+# Build products, installer feeds and test output
+**/bin/
+**/obj/
+/artifacts/
+/feed/
+**/TestResults/
+*.log
+*.nupkg
+
+# Local profiles and signing material
+.env
+.env.*
+*.local.json
+auth.json
+*.dpapi
+*.p8
+*.pfx
+*.p12
+*.pem
+*.key
+*.backup

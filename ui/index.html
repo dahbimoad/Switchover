@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data:; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>Switchover</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='15' fill='%231c1c1a'/%3E%3Cpath d='M18 26h25l-7-7M46 38H21l7 7' fill='none' stroke='%23fff' stroke-width='5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="styles.css">
+<script src="app.js" type="module"></script>
+</head>
+<body>
+<div class="caption">
+  <svg aria-hidden="true" viewBox="0 0 64 64"><rect width="64" height="64" rx="15" fill="#1c1c1a"/><path d="M18 26h25l-7-7M46 38H21l7 7" fill="none" stroke="#fff" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+  <strong>Switchover</strong>
+  <button id="settings" class="text" aria-label="Settings">Settings</button>
+  <button id="min" aria-label="Minimize">−</button>
+  <button id="hide" aria-label="Close to system tray">×</button>
+</div>
+<main>
+  <header>
+    <div>
+      <h1>Codex Accounts</h1>
+      <p id="summary" role="status"></p>
+    </div>
+    <button id="connect" class="quiet">Connect account</button>
+  </header>
+
+  <section id="signin" aria-live="polite" hidden></section>
+  <p id="error" role="alert" hidden></p>
+
+  <section aria-label="Accounts">
+    <ul id="accounts" class="group"></ul>
+    <p class="note"><span id="checked"></span> <button id="refresh" class="link">Check now</button></p>
+  </section>
+
+  <section>
+    <label class="group setting">
+      <span><strong>Switch automatically</strong><span id="switching-text"></span></span>
+      <input id="switching" type="checkbox" role="switch" aria-label="Switch automatically" aria-describedby="switching-text">
+    </label>
+  </section>
+
+  <section aria-labelledby="history-title">
+    <h2 id="history-title">Switch history</h2>
+    <ul id="history" class="group"></ul>
+  </section>
+</main>
+<div id="notice" role="status"></div>
+<dialog aria-labelledby="title"></dialog>
+</body>
+</html>
+
